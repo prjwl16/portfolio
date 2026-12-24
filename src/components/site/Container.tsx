@@ -7,5 +7,9 @@ export function Container({
 	children: React.ReactNode;
 	className?: string;
 }) {
-	return <div className={cn("mx-auto w-full max-w-page px-6", className)}>{children}</div>;
+	return (
+		<div className={cn("page-shell", className)}>
+			<div className="page-shell-inner">{children}</div>
+		</div>
+	);
 }

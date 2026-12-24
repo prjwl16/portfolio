@@ -2,31 +2,28 @@ import type { Metadata } from "next";
 import { Container } from "@/components/site/Container";
 import { PageHeader } from "@/components/site/PageHeader";
 import { SkillGroups } from "@/components/site/SkillGroups";
-import { education, learning, ogImage, profile, seeking, socials } from "@/constants/site";
+import { education, learning, ogImage, profile, socials } from "@/constants/site";
 
 export const metadata: Metadata = {
 	title: "About",
-	description:
-		"About Prajwal More, a backend and AI engineer in Bengaluru. Senior Software Engineer at Dezy, previously an SDE-1 at Flipkart and at Cleartrip.",
+	description: "About Prajwal More, an engineer in Bengaluru. I build things across the stack — AI agents and distributed systems, end to end.",
 	alternates: { canonical: "/about" },
 	openGraph: { url: "/about", images: [ogImage] },
 };
 
 export default function AboutPage() {
 	return (
-		<Container className="py-16 sm:py-20">
+		<Container>
 			<PageHeader
 				title="About"
-				lede="I'm a backend and AI engineer in Bengaluru. I've spent 5+ years at Dezy, Flipkart, and Cleartrip, mostly on AI agents and distributed systems."
+				lede="I'm an engineer in Bengaluru. I build things across the stack — AI agents and distributed systems, end to end."
 			/>
 
 			<div className="space-y-4">
 				<p>
-					Since July 2026 I&apos;ve been a Senior Software Engineer at Dezy, a dental healthtech company, and I own engineering for the core operations
-					platform. Until June 2026 I was an SDE-1 at Flipkart, on checkout. Before that, from February 2023, I was an SDE-1 at Cleartrip, on Cleartrip
-					for Work.
+					Since July 2026 I have been a Senior Software Engineer at Dezy, where I ship production AI agents and the operations platform clinics use
+					every day. Before that I worked on checkout at Flipkart, and on Cleartrip for Work.
 				</p>
-				<p>I&apos;m looking for {seeking[0]}, {seeking[1]}, or {seeking[2]} roles.</p>
 				<p>Most of my time goes to distributed systems, databases, infrastructure, and AI systems.</p>
 			</div>
 
@@ -44,14 +41,14 @@ export default function AboutPage() {
 			<ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
 				{socials.map((item) => (
 					<li key={item.href}>
-						<a className="link" href={item.href} target="_blank" rel="noopener noreferrer">
+						<a href={item.href} target="_blank" rel="noopener noreferrer">
 							{item.label}
 							<span className="sr-only"> (opens in a new tab)</span>
 						</a>
 					</li>
 				))}
 				<li>
-					<a className="link" href={profile.resumeHref} target="_blank" rel="noopener noreferrer">
+					<a href={profile.resumeHref} target="_blank" rel="noopener noreferrer">
 						Resume
 						<span className="sr-only"> (opens in a new tab)</span>
 					</a>

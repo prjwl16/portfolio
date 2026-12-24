@@ -3,8 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Footer } from "@/components/site/Footer";
-import { Header } from "@/components/site/Header";
+import { ExperienceShell } from "@/components/experience/ExperienceShell";
 import { ogImage, profile, socials, themeInitScript } from "@/constants/site";
 
 const inter = Inter({
@@ -41,7 +40,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
 	themeColor: [
-		{ media: "(prefers-color-scheme: light)", color: "#ffffff" },
+		{ media: "(prefers-color-scheme: light)", color: "#e6e3df" },
 		{ media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
 	],
 };
@@ -72,17 +71,15 @@ const jsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
 	return (
-		<html lang="en" suppressHydrationWarning className={inter.variable}>
-			<body className="flex min-h-dvh flex-col bg-bg font-sans text-ink antialiased">
+		<html lang="en" className={`dark ${inter.variable}`} suppressHydrationWarning>
+			<body className="min-h-dvh bg-bg font-sans text-ink antialiased">
 				<script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
 				<a href="#content" className="skip-link">
 					Skip to content
 				</a>
-				<Header />
-				<main id="content" tabIndex={-1} className="flex-1 outline-none">
-					{children}
+				<main id="content" tabIndex={-1} className="outline-none">
+					<ExperienceShell>{children}</ExperienceShell>
 				</main>
-				<Footer />
 				<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 				<Analytics />
 				<SpeedInsights />

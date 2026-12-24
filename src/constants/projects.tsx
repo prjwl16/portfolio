@@ -3,21 +3,22 @@ import { Product } from "@/types/products";
 export const projects: Product[] = [
 	{
 		title: "Dear Patient",
+		note: "AI-powered WhatsApp-first digital nurse and multi-tenant clinic OS",
 		description:
-			"Dear Patient is a WhatsApp-first AI nurse for clinics, at dearpatient.in. It extracts prescriptions and documents, uses LangGraph agents with tool calling and patient context, and runs a multi-tenant clinic backend on AWS EC2 and Docker.",
+			"Dear Patient is a WhatsApp-first digital nurse and multi-tenant clinic OS. It extracts structured medication and follow-up instructions from prescriptions, runs agentic care journeys with LangGraph, tool calling, and RAG, and serves clinics in production.",
 		thumbnail: "https://images.unsplash.com/photo-1580281657521-6a42b0a6b2c3?w=800&h=600&fit=crop&crop=center",
 		images: [
 			"https://images.unsplash.com/photo-1580281657521-6a42b0a6b2c3?w=800&h=600&fit=crop&crop=center",
 			"https://images.unsplash.com/photo-1580281657442-bf07f82d4a2f?w=800&h=600&fit=crop&crop=center",
 		],
-		href: "https://dearpatient.in/",
+		href: "https://www.dearpatient.in",
 		slug: "dear-patient",
-		stack: ["LangGraph", "AWS EC2", "Docker"],
+		stack: ["LangGraph", "Tool calling", "RAG", "Node.js", "PostgreSQL", "AWS EC2", "Docker"],
 		highlights: [
-			"Prescription and document extraction.",
-			"LangGraph agents with tool calling and patient context.",
-			"Multi-tenant clinic backend.",
-			"In production on AWS EC2 and Docker.",
+			"WhatsApp-first assistant that extracts structured medication and follow-up instructions from prescriptions and medical documents.",
+			"Agentic workflows for medication reminders, patient queries, follow-ups, and clinic-specific care journeys using LangGraph, tool calling, and longitudinal patient context.",
+			"Multi-tenant backend for clinics covering patients, visits, prescriptions, medications, reminders, and operational workflows.",
+			"Production services on Node.js, PostgreSQL, AWS EC2, and Docker.",
 		],
 		showLinkPreview: true,
 	},
@@ -35,7 +36,6 @@ export const projects: Product[] = [
 		stack: ["Next.js", "TypeScript", "Prisma", "Tailwind CSS", "Stripe"],
 		showLinkPreview: true,
 	},
-
 	{
 		title: "Sub2x",
 		description:
