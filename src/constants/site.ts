@@ -7,23 +7,20 @@ export const ogImage = {
 
 export const profile = {
 	name: "Prajwal More",
-	role: "Engineer",
-	location: "Bengaluru, India",
+	role: "Backend and AI engineer",
+	location: "Bengaluru",
 	email: "prajumore76@gmail.com",
 	url: "https://prajwal.wtf",
 	resumeHref: "/Prajwal_More_Resume.pdf",
-	tagline: "AI agents & distributed systems, engineered end to end.",
-	focus: "AI agents & distributed systems",
-	companies: "Dezy · Flipkart · Cleartrip",
 	description:
-		"Engineer in Bengaluru. I build things across the stack — AI agents and distributed systems, end to end. Senior Software Engineer at Dezy, previously at Flipkart and Cleartrip.",
+		"Backend and AI engineer in Bengaluru. Senior Software Engineer at Dezy, previously an SDE-1 at Flipkart and at Cleartrip.",
 };
 
 export const nav = [
-	{ id: "home", href: "/", hash: "#home", label: "Home" },
-	{ id: "work", href: "/work", hash: "#work", label: "Work" },
-	{ id: "projects", href: "/projects", hash: "#projects", label: "Projects" },
-	{ id: "contact", href: "/contact", hash: "#contact", label: "Contact" },
+	{ href: "/about", label: "About" },
+	{ href: "/work", label: "Work" },
+	{ href: "/projects", label: "Projects" },
+	{ href: "/contact", label: "Contact" },
 ] as const;
 
 export const socials = [
@@ -33,8 +30,6 @@ export const socials = [
 	{ label: "Instagram", href: "https://www.instagram.com/prajwal._.16/" },
 	{ label: "LeetCode", href: "https://leetcode.com/u/prjwl16/" },
 ] as const;
-
-export const chromeSocials = socials.slice(0, 3);
 
 export const stack = [
 	"Java",
@@ -57,6 +52,8 @@ export const stack = [
 
 export const learning = ["Go", "Rust"] as const;
 
+export const seeking = ["Senior Backend", "AI/LLM Engineer", "AI Infra"] as const;
+
 export const education = {
 	degree: "BCA",
 	school: "Pune University",
@@ -64,24 +61,18 @@ export const education = {
 } as const;
 
 export const skillGroups = [
-	{ label: "Languages", items: ["Java", "TypeScript", "JavaScript", "Python"] },
-	{ label: "Systems", items: ["Node.js", "NestJS", "Express", "Vert.x", "Microservices", "REST", "RPC"] },
-	{ label: "AI", items: ["LangGraph", "LangChain", "LangSmith", "RAG", "Tool calling", "LLM evals", "PII masking", "Observability"] },
-	{ label: "Data", items: ["PostgreSQL", "MongoDB", "Redis", "ClickHouse", "MySQL", "CDC"] },
-	{ label: "Infra", items: ["AWS", "GCP", "Cloudflare", "AWS CDK", "Docker", "Sentry"] },
+	{ label: "Languages", items: ["Java", "TypeScript", "JavaScript"] },
+	{ label: "Backend", items: ["Node.js", "NestJS", "Express", "Vert.x", "Microservices", "REST", "RPC"] },
+	{ label: "AI", items: ["AI agents", "Text-to-SQL", "Prompt evals", "LangGraph", "LangChain", "LangSmith", "RAG", "Tool calling"] },
+	{ label: "Data", items: ["PostgreSQL", "MongoDB", "DynamoDB", "Redis", "ClickHouse", "MySQL", "CDC"] },
+	{ label: "Infra", items: ["AWS CDK", "ECS Fargate", "EC2", "RDS", "ElastiCache", "Docker", "CI/CD", "Sentry"] },
 ] as const;
 
-export const interests = ["Distributed systems", "Databases", "Infrastructure", "AI systems"] as const;
-
-export const storyCaptions = [
-	"",
-	"I'm Prajwal More — I build things across the stack.",
-	"Production AI agents that ship to real users.",
-	"Distributed systems engineered for scale.",
-	"Tuned from 487 ms down to 64 ms.",
-	"End to end, from schema to production.",
+export const interests = [
+	"Distributed systems",
+	"Databases",
+	"Infrastructure",
+	"AI systems",
 ] as const;
 
-export const THEME_KEY = "theme";
-
-export const themeInitScript = `(function(){try{var s=localStorage.getItem("${THEME_KEY}");var d=s!=="light";var r=document.documentElement;r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";}catch(e){}})();`;
+export const themeInitScript = `(function(){try{var s=localStorage.getItem("theme");var d=s==="dark"||(s!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var r=document.documentElement;r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";}catch(e){}})();`;

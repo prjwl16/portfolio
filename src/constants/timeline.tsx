@@ -4,6 +4,7 @@ export type Role = {
 	date: string;
 	dateTime?: string;
 	description: string;
+	/** Strongest points shown on the home page. The work page lists every responsibility. */
 	preview?: string[];
 	responsibilities: string[];
 	stack?: string[];
@@ -11,58 +12,68 @@ export type Role = {
 
 export const timeline: Role[] = [
 	{
-		company: "Dezy (formerly Smiles.ai)",
-		title: "Senior Software Engineer",
+		company: "Dezy",
+		title: "Senior Software Engineer, Platform Migration Lead",
 		date: "Jul 2026 — Present",
 		dateTime: "2026-07",
 		description:
-			"Senior Software Engineer at Dezy. I ship production AI agents and the operations platform clinics use every day.",
+			"I own engineering end to end for the core operations platform: roadmap, architecture, AWS infrastructure, standards, CI/CD, and delivery. Clinics use it for patients, appointments, payments, support, and ERP.",
 		preview: [
-			"Shipped Dezy Assist, a production AI agent used by 200+ staff across 30+ clinics (1,500+ actions/day), cutting routine ops tasks from ~5 min to under 1 min via tool calling over clinic-scoped APIs, a WhatsApp action loop, and pre-model PII masking.",
-			"Built its reliability layer: 25+ permissioned tools, schema-validated outputs, versioned prompts with eval-gated releases (300+ cases, 95% pass bar), and per-run Sentry traces (p95 latency under 6s).",
-			"Architected Dezy's core ops platform (NestJS, PostgreSQL, React 19, AWS CDK/ECS Fargate/RDS), replacing Retool, serverless, and a MongoDB/DynamoDB split.",
+			"Replaced Retool, serverless APIs, and Heimdall with NestJS, React 19, and PostgreSQL on AWS (CDK, ECS Fargate, RDS, ElastiCache). Zero-downtime migration, 1,400+ pull requests.",
+			"Moved data with CDC from MongoDB and DynamoDB to Postgres, including backfills of hundreds of thousands of records and a single write-back path.",
+			"Built Dezy Assist, a text-to-SQL agent that keeps patient data hidden, with versioned prompts and evals, Sentry tracing, and daily WhatsApp follow-ups.",
 		],
 		responsibilities: [
-			"Shipped Dezy Assist, a production AI agent used by 200+ staff across 30+ clinics (1,500+ actions/day), cutting routine ops tasks from ~5 min to under 1 min via tool calling over clinic-scoped APIs, a WhatsApp action loop, and pre-model PII masking.",
-			"Built its reliability layer: 25+ permissioned tools, schema-validated outputs, versioned prompts with eval-gated releases (300+ cases, 95% pass bar), and per-run Sentry traces (p95 latency under 6s).",
-			"Architected Dezy's core ops platform (NestJS, PostgreSQL, React 19, AWS CDK/ECS Fargate/RDS), replacing Retool, serverless, and a MongoDB/DynamoDB split.",
-			"Led a zero-downtime migration via dual-run CDC (MongoDB/DynamoDB → PostgreSQL) with backfills across millions of rows, reconciliation, and a single write-back path.",
-			"Modelled domain modules (patients, leads, appointments, treatment plans, payments, tickets, ERP) with clinic-scoped RBAC, approval routing, durable refunds (Cashgram), and messaging (Exotel, Gallabox, WhatsApp).",
+			"Replaced Retool, serverless APIs, and Heimdall with NestJS, React 19, and PostgreSQL on AWS (CDK, ECS Fargate, RDS, ElastiCache). Zero-downtime migration, 1,400+ pull requests.",
+			"Moved data with CDC from MongoDB and DynamoDB to Postgres, including backfills of hundreds of thousands of records and a single write-back path.",
+			"Shipped modules for patients, leads and sales, appointments, treatment plans, payments and refunds (Cashgram), WhatsApp support, tickets, and ERP (purchase orders and warehousing).",
+			"Built Dezy Assist, a text-to-SQL agent that keeps patient data hidden, with versioned prompts and evals, Sentry tracing, and daily WhatsApp follow-ups.",
+			"Integrated Exotel, Gallabox, Meta WhatsApp, Meta and Google Ads attribution, and NPS.",
+			"Added role, module, and clinic access control, and approval routing.",
+			"Set engineering standards: test-first delivery, staging-to-production CI/CD, an EC2 test runner, and review gates for AI coding agents.",
 		],
-		stack: ["TypeScript", "NestJS", "React 19", "PostgreSQL", "Redis", "AWS CDK", "LLM Agents", "Evals"],
+		stack: ["NestJS", "TypeScript", "React 19", "PostgreSQL", "MongoDB", "DynamoDB", "AWS CDK", "ECS Fargate", "RDS", "ElastiCache", "Sentry"],
 	},
 	{
-		company: "Flipkart",
-		title: "Software Development Engineer - I",
+		company: "Flipkart (checkout)",
+		title: "SDE-1",
 		date: "Jun 2025 — Jun 2026",
 		dateTime: "2025-06",
-		description: "Software Development Engineer on Flipkart's checkout ecosystem, including Big Billion Days peak traffic.",
+		description:
+			"I was an SDE-1 on the checkout APIs that serve Flipkart, including during Big Billion Days. The work was latency on the request path and a UPI fraud fix.",
 		preview: [
-			"Cut checkout API average latency from 487 ms to 64 ms and p99 event-loop latency from ~20 ms to 2.5 ms.",
-			"Built and operated backend services for Flipkart's checkout ecosystem through Big Billion Days peak traffic.",
-			"Identified an SMS-spoofing vulnerability in the UPI checkout flow and implemented device-level verification to block fraudulent transactions.",
+			"Cut checkout API latency from 487 ms to 64 ms.",
+			"Cut p99 event-loop latency from 20 ms to 2.5 ms.",
+			"Worked on checkout services for Big Billion Days.",
+			"Fixed a UPI SMS-spoofing vulnerability with device-level verification.",
 		],
 		responsibilities: [
-			"Cut checkout API average latency from 487 ms to 64 ms and p99 event-loop latency from ~20 ms to 2.5 ms.",
-			"Built and operated backend services for Flipkart's checkout ecosystem through Big Billion Days peak traffic.",
-			"Identified an SMS-spoofing vulnerability in the UPI checkout flow and implemented device-level verification to block fraudulent transactions.",
+			"Cut checkout API latency from 487 ms to 64 ms.",
+			"Cut p99 event-loop latency from 20 ms to 2.5 ms.",
+			"Worked on checkout services for Big Billion Days.",
+			"Fixed a UPI SMS-spoofing vulnerability with device-level verification.",
 		],
-		stack: ["Java", "Redis", "MySQL", "PostgreSQL", "Kubernetes", "AWS", "GCP", "Distributed Systems"],
+		stack: ["Java", "Node.js", "Redis", "PostgreSQL", "AWS"],
 	},
 	{
-		company: "Cleartrip",
-		title: "Software Development Engineer - I",
+		company: "Cleartrip (Cleartrip for Work)",
+		title: "SDE-1",
 		date: "Feb 2023 — Jun 2025",
 		dateTime: "2023-02",
-		description: "Software Development Engineer on Cleartrip for Work, in Bengaluru.",
+		description:
+			"I was an SDE-1 on Cleartrip for Work, Cleartrip's product for company travel. I led the HRMS integrations that bring employee data in, and the services that keep that sync running.",
 		preview: [
-			"Built high-throughput REST and RPC services in Java and Vert.x for Cleartrip for Work.",
-			"Led HRMS integrations (Zoho People, PeopleStrong, Darwinbox) and built a reusable integration framework for enterprise onboarding and org sync.",
+			"Led integrations with Zoho People, PeopleStrong, and Darwinbox.",
+			"Automated enterprise onboarding.",
+			"Built a reusable HRMS sync framework.",
+			"Shipped high-throughput REST and RPC services in Java and Vert.x.",
 		],
 		responsibilities: [
-			"Built high-throughput REST and RPC services in Java and Vert.x for Cleartrip for Work.",
-			"Led HRMS integrations (Zoho People, PeopleStrong, Darwinbox) and built a reusable integration framework for enterprise onboarding and org sync.",
+			"Led integrations with Zoho People, PeopleStrong, and Darwinbox.",
+			"Automated enterprise onboarding.",
+			"Built a reusable HRMS sync framework.",
+			"Shipped high-throughput REST and RPC services in Java and Vert.x.",
 		],
-		stack: ["Java", "Vert.x", "REST", "RPC", "Redis", "MySQL", "Message Queues"],
+		stack: ["Java", "Vert.x", "Redis", "MySQL", "RPC", "Message queues"],
 	},
 ];

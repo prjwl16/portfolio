@@ -6,15 +6,15 @@ import { ProjectList } from "@/components/site/ProjectList";
 
 export const metadata: Metadata = {
 	title: "Projects",
-	description: "Projects by Prajwal More: Dear Patient, Clusta.shop, and Sub2x.",
+	description: "Personal projects by Prajwal More: Dear Patient, Clusta.shop, and Sub2x.",
 	alternates: { canonical: "/projects" },
 	openGraph: { url: "/projects", images: [ogImage] },
 };
 
 export default function ProjectsPage() {
 	return (
-		<Container>
-			<PageHeader title="Projects" lede="Dear Patient, and other things I have built." />
+		<Container className="py-16 sm:py-20">
+			<PageHeader title="Projects" />
 			<ProjectList detailed />
 		</Container>
 	);
