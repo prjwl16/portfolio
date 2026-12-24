@@ -61,6 +61,11 @@ export function Chrome() {
 				if (!node) continue;
 				if (node.getBoundingClientRect().top <= marker) current = id;
 			}
+			const contact = document.getElementById("contact");
+			const nearBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 12;
+			if (contact && (nearBottom || contact.getBoundingClientRect().top <= window.innerHeight * 0.62)) {
+				current = "contact";
+			}
 			setActive(current);
 		};
 

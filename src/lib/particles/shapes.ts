@@ -44,9 +44,18 @@ function sampleMask(
 		return out;
 	}
 
+	const order = new Uint32Array(total);
+	for (let i = 0; i < total; i++) order[i] = i;
+	for (let i = total - 1; i > 0; i--) {
+		const j = Math.floor(rand() * (i + 1));
+		const swap = order[i];
+		order[i] = order[j];
+		order[j] = swap;
+	}
+
 	const scale = scaleFactor / Math.max(width, height);
 	for (let i = 0; i < count; i++) {
-		const pick = Math.floor(rand() * total) * 3;
+		const pick = order[i % total] * 3;
 		const px = pixels[pick] + (rand() - 0.5) * 1.1;
 		const py = pixels[pick + 1] + (rand() - 0.5) * 1.1;
 		const nx = (px - width / 2) * scale;
@@ -76,21 +85,6 @@ function centerShape(points: Float32Array) {
 	for (let i = 0; i < points.length; i += 3) {
 		points[i] -= cx;
 		points[i + 1] -= cy;
-	}
-	return points;
-}
-
-function fitShape(points: Float32Array, target: number) {
-	centerShape(points);
-	let extent = 0.001;
-	for (let i = 0; i < points.length; i += 3) {
-		extent = Math.max(extent, Math.abs(points[i]), Math.abs(points[i + 1]));
-	}
-	const scale = target / extent;
-	for (let i = 0; i < points.length; i += 3) {
-		points[i] *= scale;
-		points[i + 1] *= scale;
-		points[i + 2] *= scale;
 	}
 	return points;
 }
@@ -142,7 +136,17 @@ function makeMonogram(count: number) {
 	const size = 820;
 	const { ctx } = createCanvas(size, size);
 	fillMonogramMask(ctx, size);
-	return centerShape(sampleMask(ctx, size, size, count, 7, 0.1, 2.35, 0.016));
+	const sampled = sampleMask(ctx, size, size, count, 7, 0.12, 2.15, 0.034);
+	const rand = mulberry32(19);
+	const dust = Math.floor(count * 0.08);
+	for (let i = 0; i < dust; i++) {
+		const angle = rand() * Math.PI * 2;
+		const radius = 0.72 + rand() * 0.55;
+		sampled[i * 3] += Math.cos(angle) * radius * 0.18;
+		sampled[i * 3 + 1] += Math.sin(angle) * radius * 0.16;
+		sampled[i * 3 + 2] += (rand() - 0.5) * 0.2;
+	}
+	return centerShape(sampled);
 }
 
 function makeCloud(count: number, seed: number, spread: number, flatten: number) {
@@ -165,119 +169,89 @@ function makeSphere(count: number) {
 	const rand = mulberry32(23);
 	const out = new Float32Array(count * 3);
 	const golden = Math.PI * (3 - Math.sqrt(5));
+	const shellCount = Math.floor(count * 0.9);
+	const scale = 1.16;
 	for (let i = 0; i < count; i++) {
-		const y = 1 - (i / Math.max(count - 1, 1)) * 2;
-		const radius = Math.sqrt(Math.max(0, 1 - y * y));
-		const theta = golden * i;
-		const stray = rand() > 0.93;
-		const shell = stray ? 1.18 + rand() * 0.62 : 0.985 + (rand() - 0.5) * 0.03;
-		const scale = 1.28;
-		out[i * 3] = Math.cos(theta) * radius * shell * scale;
-		out[i * 3 + 1] = y * shell * scale;
-		out[i * 3 + 2] = Math.sin(theta) * radius * shell * scale;
+		if (i < shellCount) {
+			const y = 1 - (i / Math.max(shellCount - 1, 1)) * 2;
+			const radius = Math.sqrt(Math.max(0, 1 - y * y));
+			const theta = golden * i;
+			const shell = 0.97 + rand() * 0.06;
+			out[i * 3] = Math.cos(theta) * radius * shell * scale;
+			out[i * 3 + 1] = y * shell * scale;
+			out[i * 3 + 2] = Math.sin(theta) * radius * shell * scale;
+		} else {
+			const theta = rand() * Math.PI * 2;
+			const reach = 1.05 + rand() * 0.28;
+			out[i * 3] = Math.cos(theta) * 0.18 + reach;
+			out[i * 3 + 1] = (rand() - 0.5) * 0.42;
+			out[i * 3 + 2] = Math.sin(theta) * 0.35;
+		}
 	}
 	return out;
 }
 
-function pointOnRoundedRect(x: number, y: number, w: number, h: number, r: number, t: number) {
-	const radius = Math.min(r, w / 2, h / 2);
-	const straightW = Math.max(w - radius * 2, 0);
-	const straightH = Math.max(h - radius * 2, 0);
-	const arc = (Math.PI * radius) / 2;
-	const peri = straightW * 2 + straightH * 2 + arc * 4;
-	let d = ((t % 1) + 1) % 1 * peri;
-
-	if (d <= straightW) return { x: x + radius + d, y };
-	d -= straightW;
-	if (d <= arc) {
-		const a = -Math.PI / 2 + d / radius;
-		return { x: x + w - radius + Math.cos(a) * radius, y: y + radius + Math.sin(a) * radius };
-	}
-	d -= arc;
-	if (d <= straightH) return { x: x + w, y: y + radius + d };
-	d -= straightH;
-	if (d <= arc) {
-		const a = d / radius;
-		return { x: x + w - radius + Math.cos(a) * radius, y: y + h - radius + Math.sin(a) * radius };
-	}
-	d -= arc;
-	if (d <= straightW) return { x: x + w - radius - d, y: y + h };
-	d -= straightW;
-	if (d <= arc) {
-		const a = Math.PI / 2 + d / radius;
-		return { x: x + radius + Math.cos(a) * radius, y: y + h - radius + Math.sin(a) * radius };
-	}
-	d -= arc;
-	if (d <= straightH) return { x, y: y + h - radius - d };
-	d -= straightH;
-	const a = Math.PI + d / radius;
-	return { x: x + radius + Math.cos(a) * radius, y: y + radius + Math.sin(a) * radius };
-}
-
 function makeTiles(count: number) {
-	const rand = mulberry32(41);
-	const out = new Float32Array(count * 3);
+	const width = 1800;
+	const height = 1180;
+	const { ctx } = createCanvas(width, height);
+	ctx.clearRect(0, 0, width, height);
+	ctx.strokeStyle = "#fff";
+	ctx.fillStyle = "#fff";
+	ctx.lineJoin = "round";
+	ctx.lineCap = "round";
+	ctx.lineWidth = 46;
+
 	const cols = 4;
 	const rows = 4;
-	const tileW = 0.78;
-	const tileH = 0.5;
-	const gapX = 0.14;
-	const gapY = 0.12;
-	const radius = 0.11;
-	const gridW = cols * tileW + (cols - 1) * gapX;
-	const gridH = rows * tileH + (rows - 1) * gapY;
-	const originX = -gridW / 2;
-	const originY = -gridH / 2;
-	const borderCount = Math.floor(count * 0.86);
+	const padX = 28;
+	const padY = 22;
+	const gapX = 26;
+	const gapY = 24;
+	const tileW = (width - padX * 2 - gapX * (cols - 1)) / cols;
+	const tileH = (height - padY * 2 - gapY * (rows - 1)) / rows;
+	const radius = 34;
+	const rand = mulberry32(41);
 
-	for (let i = 0; i < count; i++) {
-		const tile = i % (cols * rows);
-		const col = tile % cols;
-		const row = Math.floor(tile / cols);
-		const x = originX + col * (tileW + gapX);
-		const y = originY + row * (tileH + gapY);
-		let px: number;
-		let py: number;
-		if (i < borderCount) {
-			const p = pointOnRoundedRect(x, y, tileW, tileH, radius, rand());
-			const cx = x + tileW / 2;
-			const cy = y + tileH / 2;
-			const dx = p.x - cx;
-			const dy = p.y - cy;
-			const len = Math.hypot(dx, dy) || 1;
-			const band = (rand() - 0.5) * 0.055;
-			px = p.x + (dx / len) * band;
-			py = p.y + (dy / len) * band;
-		} else {
-			const cx = x + tileW * (0.24 + rand() * 0.16);
-			const cy = y + tileH * (0.58 + rand() * 0.18);
-			px = cx + (rand() - 0.5) * 0.14;
-			py = cy + (rand() - 0.5) * 0.09;
+	for (let row = 0; row < rows; row++) {
+		for (let col = 0; col < cols; col++) {
+			const x = padX + col * (tileW + gapX);
+			const y = padY + row * (tileH + gapY);
+			ctx.beginPath();
+			roundRectPath(ctx, x, y, tileW, tileH, radius);
+			ctx.stroke();
+
+			const nodes = 28 + Math.floor(rand() * 14);
+			const nx = x + tileW * (0.18 + rand() * 0.16);
+			const ny = y + tileH * (0.55 + rand() * 0.16);
+			for (let n = 0; n < nodes; n++) {
+				ctx.beginPath();
+				ctx.arc(nx + (rand() - 0.5) * 54, ny + (rand() - 0.5) * 32, 2.4, 0, Math.PI * 2);
+				ctx.fill();
+			}
 		}
-		out[i * 3] = px;
-		out[i * 3 + 1] = py;
-		out[i * 3 + 2] = (rand() - 0.5) * 0.04;
 	}
 
-	const tiltX = 0.42;
-	const tiltY = -0.28;
+	const sampled = sampleMask(ctx, width, height, count, 41, 0.02, 1, 0.0012);
+	const tiltX = 0.34;
+	const tiltY = -0.22;
 	for (let i = 0; i < count; i++) {
-		const x = out[i * 3];
-		const y = out[i * 3 + 1];
-		const z = out[i * 3 + 2];
+		const x = sampled[i * 3];
+		const y = sampled[i * 3 + 1];
+		const z = sampled[i * 3 + 2];
 		const y1 = y * Math.cos(tiltX) - z * Math.sin(tiltX);
 		const z1 = y * Math.sin(tiltX) + z * Math.cos(tiltX);
-		out[i * 3] = x * Math.cos(tiltY) + z1 * Math.sin(tiltY);
-		out[i * 3 + 1] = y1;
-		out[i * 3 + 2] = -x * Math.sin(tiltY) + z1 * Math.cos(tiltY);
+		sampled[i * 3] = x * Math.cos(tiltY) + z1 * Math.sin(tiltY);
+		sampled[i * 3 + 1] = y1;
+		sampled[i * 3 + 2] = -x * Math.sin(tiltY) + z1 * Math.cos(tiltY);
 	}
-	return fitShape(out, 2.15);
+	return sampled;
 }
 
 function makeWave(count: number) {
 	const rand = mulberry32(59);
 	const out = new Float32Array(count * 3);
-	const cols = Math.ceil(Math.sqrt(count * 1.7));
+	const cols = Math.ceil(Math.sqrt(count * 2.4));
 	const rows = Math.ceil(count / cols);
 	for (let i = 0; i < count; i++) {
 		const col = i % cols;
@@ -287,50 +261,83 @@ function makeWave(count: number) {
 		const x = (u - 0.5) * 2.7;
 		const z = (v - 0.5) * 1.55;
 		const pulse = Math.exp(-((u - 0.5) * (u - 0.5)) / 0.02) * 0.34;
-		const y = Math.sin(u * Math.PI * 4.2) * 0.32 + Math.sin(v * Math.PI * 2.4) * 0.1 + pulse;
-		const ribbon = (rand() - 0.5) * 0.07;
+		const y = Math.sin(u * Math.PI * 4.2) * 0.46 + Math.sin(v * Math.PI * 2.4) * 0.16 + pulse;
+		const ribbon = (rand() - 0.5) * 0.022;
 		out[i * 3] = x + (rand() - 0.5) * 0.02;
 		out[i * 3 + 1] = y + ribbon;
 		out[i * 3 + 2] = z * 0.72 + (rand() - 0.5) * 0.02;
 	}
-	return fitShape(out, 2.05);
+	return out;
 }
 
 function makeCode(count: number) {
 	const width = 1800;
-	const height = 980;
+	const height = 1100;
 	const { ctx } = createCanvas(width, height);
 	ctx.clearRect(0, 0, width, height);
 	ctx.fillStyle = "#fff";
 	ctx.strokeStyle = "#fff";
 	ctx.lineJoin = "round";
+	ctx.lineCap = "round";
 	ctx.textBaseline = "top";
-	const lines = ["const agent = invoke({", "  tools, evals", "});", "latency = 64;"];
-	let fontSize = 148;
-	ctx.font = `700 ${fontSize}px monospace`;
-	const longest = Math.max(...lines.map((line) => ctx.measureText(line).width));
-	if (longest > width - 160) {
-		fontSize = Math.floor(fontSize * ((width - 160) / longest));
-		ctx.font = `700 ${fontSize}px monospace`;
+	const lines = ["const agent = invoke({", "  tools, evals,", "  clinic, pii,", "});", "latency = 64;", "trace.run();"];
+	let fontSize = 132;
+	ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+	let longest = Math.max(...lines.map((line) => ctx.measureText(line).width));
+	if (longest > width - 220) {
+		fontSize = Math.floor(fontSize * ((width - 220) / longest));
+		ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+		longest = Math.max(...lines.map((line) => ctx.measureText(line).width));
 	}
-	ctx.lineWidth = Math.max(8, fontSize * 0.08);
-	const blockH = lines.length * fontSize * 1.28;
+	ctx.lineWidth = Math.max(12, fontSize * 0.12);
+	const lineH = fontSize * 1.18;
+	const gap = fontSize * 1.15;
+	const blockH = lines.length * lineH + gap;
 	const top = (height - blockH) / 2;
+	const left = (width - longest) / 2 - 40;
 	lines.forEach((line, i) => {
-		const y = top + i * fontSize * 1.28;
-		const x = (width - ctx.measureText(line).width) / 2;
+		const y = top + i * lineH + (i >= 3 ? gap : 0);
+		const x = left + (i % 2 === 0 ? 0 : 36);
 		ctx.fillText(line, x, y);
 		ctx.strokeText(line, x, y);
 	});
-	return fitShape(sampleMask(ctx, width, height, count, 71, 0.02, 3.4, 0.0015), 1.72);
+	return sampleMask(ctx, width, height, count, 71, 0.012, 1, 0.004);
 }
 
 function makeAmbient(count: number) {
 	return makeCloud(count, 97, 1.7, 0.72);
 }
 
-export function buildShapes(count: number): ShapeBank {
-	return [makeMonogram(count), makeCloud(count, 11, 1.15, 0.7), makeSphere(count), makeTiles(count), makeWave(count), makeCode(count), makeAmbient(count)];
+function fitToViewport(points: Float32Array, width: number, height: number, fillX: number, fillY: number) {
+	centerShape(points);
+	let maxX = 0.001;
+	let maxY = 0.001;
+	for (let i = 0; i < points.length; i += 3) {
+		maxX = Math.max(maxX, Math.abs(points[i]));
+		maxY = Math.max(maxY, Math.abs(points[i + 1]));
+	}
+	const aspect = width / Math.max(height, 1);
+	const xLimit = aspect >= 1 ? fillX * Math.min(aspect, 1.7) : fillX;
+	const yLimit = aspect >= 1 ? fillY : fillY * Math.min(1 / aspect, 1.55);
+	const scale = Math.min(xLimit / maxX, yLimit / maxY);
+	for (let i = 0; i < points.length; i += 3) {
+		points[i] *= scale;
+		points[i + 1] *= scale;
+		points[i + 2] *= scale;
+	}
+	return points;
+}
+
+export function buildShapes(count: number, width = 1440, height = 900): ShapeBank {
+	return [
+		makeMonogram(count),
+		makeCloud(count, 11, 1.05, 0.68),
+		fitToViewport(makeSphere(count), width, height, 1.02, 1.12),
+		fitToViewport(makeTiles(count), width, height, 1.16, 1.2),
+		fitToViewport(makeWave(count), width, height, 1.18, 1.05),
+		fitToViewport(makeCode(count), width, height, 1.14, 1.18),
+		makeAmbient(count),
+	];
 }
 
 export function projectPoint(x: number, y: number, z: number, width: number, height: number, yaw: number, pitch: number) {

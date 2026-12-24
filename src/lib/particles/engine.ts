@@ -26,8 +26,8 @@ void main() {
 	vec2 c = gl_PointCoord - vec2(0.5);
 	float d = length(c);
 	if (d > 0.5) discard;
-	float edge = smoothstep(0.5, 0.28, d);
-	outColor = vec4(u_color, v_alpha * edge);
+	float edge = smoothstep(0.5, 0.42, d);
+	outColor = vec4(u_color * (v_alpha * edge), v_alpha * edge);
 }`;
 
 type Pointer = { x: number; y: number; active: boolean };
@@ -57,8 +57,6 @@ export class ParticleEngine {
 	private shapes: ShapeBank = [];
 	private x: Float32Array = new Float32Array(0);
 	private y: Float32Array = new Float32Array(0);
-	private vx: Float32Array = new Float32Array(0);
-	private vy: Float32Array = new Float32Array(0);
 	private seed: Float32Array = new Float32Array(0);
 	private sizes: Float32Array = new Float32Array(0);
 	private alphas: Float32Array = new Float32Array(0);
@@ -125,7 +123,8 @@ export class ParticleEngine {
 		if (this.ctx2d) this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
 
 		const nextCount = width < 768 ? 7200 : 10000;
-		if (nextCount !== this.count) this.rebuild(nextCount);
+		if (nextCount !== this.count || this.shapes.length === 0) this.rebuild(nextCount);
+		else this.shapes = buildShapes(nextCount, width, height);
 	}
 
 	setPointer(x: number, y: number, active: boolean) {
@@ -136,11 +135,9 @@ export class ParticleEngine {
 
 	private rebuild(count: number) {
 		this.count = count;
-		this.shapes = buildShapes(count);
+		this.shapes = buildShapes(count, this.width, this.height);
 		this.x = new Float32Array(count);
 		this.y = new Float32Array(count);
-		this.vx = new Float32Array(count);
-		this.vy = new Float32Array(count);
 		this.seed = new Float32Array(count);
 		this.sizes = new Float32Array(count);
 		this.alphas = new Float32Array(count);
@@ -148,7 +145,7 @@ export class ParticleEngine {
 		const rand = mulberry32(3);
 		for (let i = 0; i < count; i++) {
 			this.seed[i] = rand() * Math.PI * 2;
-			this.sizes[i] = 1.35 + rand() * 0.75;
+			this.sizes[i] = 1.7 + rand() * 0.3;
 			const p = projectPoint(this.shapes[0][i * 3], this.shapes[0][i * 3 + 1], this.shapes[0][i * 3 + 2], this.width, this.height, 0, 0);
 			this.x[i] = p.x;
 			this.y[i] = p.y;
@@ -197,7 +194,7 @@ export class ParticleEngine {
 		this.bindAttrib(gl, this.buffers[1], "a_size", 1);
 		this.bindAttrib(gl, this.buffers[2], "a_alpha", 1);
 		gl.enable(gl.BLEND);
-		gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 		this.uploadStatic();
 	}
 
@@ -269,9 +266,8 @@ export class ParticleEngine {
 		const yaw = reduced ? 0 : a === 2 || b === 2 ? this.time * 0.00012 : 0;
 		const pitch = a === 3 || b === 3 ? 0.08 : 0;
 		const wave = !reduced && (a === 4 || b === 4);
-		const spring = reduced ? 1 : 1 - Math.pow(0.00035, dt);
-		const damp = reduced ? 0 : Math.pow(0.08, dt);
-		const opacity = lerp(1, 0.16, ambient);
+		const ease = reduced ? 1 : 1 - Math.exp(-5.2 * dt);
+		const opacity = lerp(1, 0.14, ambient);
 
 		for (let i = 0; i < this.count; i++) {
 			const i3 = i * 3;
@@ -296,31 +292,25 @@ export class ParticleEngine {
 				const dx = this.x[i] - this.pointer.x;
 				const dy = this.y[i] - this.pointer.y;
 				const dist = Math.hypot(dx, dy);
-				const radius = 160;
+				const radius = 150;
 				if (dist < radius && dist > 0.001) {
-					const force = (1 - dist / radius) ** 2 * 46;
-					this.vx[i] += (dx / dist) * force * dt * 8;
-					this.vy[i] += (dy / dist) * force * dt * 8;
+					const force = (1 - dist / radius) ** 2 * 34;
+					this.x[i] += (dx / dist) * force * dt * 7;
+					this.y[i] += (dy / dist) * force * dt * 7;
 				}
 			}
 
 			if (reduced) {
 				this.x[i] = targetX;
 				this.y[i] = targetY;
-				this.vx[i] = 0;
-				this.vy[i] = 0;
 			} else {
-				this.vx[i] += (targetX - this.x[i]) * spring * 8;
-				this.vy[i] += (targetY - this.y[i]) * spring * 8;
-				this.vx[i] *= damp;
-				this.vy[i] *= damp;
-				this.x[i] += this.vx[i];
-				this.y[i] += this.vy[i];
+				this.x[i] = lerp(this.x[i], targetX, ease);
+				this.y[i] = lerp(this.y[i], targetY, ease);
 			}
 
 			this.positions[i * 2] = this.x[i];
 			this.positions[i * 2 + 1] = this.y[i];
-			this.alphas[i] = opacity * (0.72 + projected.s * 0.28);
+			this.alphas[i] = opacity * (0.9 + projected.s * 0.1);
 		}
 	}
 
