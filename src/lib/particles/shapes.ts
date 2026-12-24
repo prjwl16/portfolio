@@ -36,12 +36,7 @@ function sampleMask(
 	const out = new Float32Array(count * 3);
 	const total = pixels.length / 3;
 	if (total === 0) {
-		for (let i = 0; i < count; i++) {
-			out[i * 3] = (rand() - 0.5) * 0.4;
-			out[i * 3 + 1] = (rand() - 0.5) * 0.4;
-			out[i * 3 + 2] = (rand() - 0.5) * depth;
-		}
-		return out;
+		throw new Error("particle mask was empty");
 	}
 
 	const order = new Uint32Array(total);
@@ -132,21 +127,55 @@ function fillMonogramMask(ctx: CanvasRenderingContext2D, size: number) {
 	ctx.fillRect(left, top, stemW, stemH);
 }
 
-function makeMonogram(count: number) {
-	const size = 820;
-	const { ctx } = createCanvas(size, size);
-	fillMonogramMask(ctx, size);
-	const sampled = sampleMask(ctx, size, size, count, 7, 0.12, 2.15, 0.034);
-	const rand = mulberry32(19);
-	const dust = Math.floor(count * 0.08);
-	for (let i = 0; i < dust; i++) {
-		const angle = rand() * Math.PI * 2;
-		const radius = 0.72 + rand() * 0.55;
-		sampled[i * 3] += Math.cos(angle) * radius * 0.18;
-		sampled[i * 3 + 1] += Math.sin(angle) * radius * 0.16;
-		sampled[i * 3 + 2] += (rand() - 0.5) * 0.2;
+function makeGeometricMonogram(count: number) {
+	const rand = mulberry32(7);
+	const out = new Float32Array(count * 3);
+	for (let i = 0; i < count; i++) {
+		const pick = rand();
+		let x = 0;
+		let y = 0;
+		if (pick < 0.46) {
+			x = -0.42 + rand() * 0.2;
+			y = -0.78 + rand() * 1.56;
+		} else if (pick < 0.9) {
+			const angle = rand() * Math.PI * 2;
+			const outer = 0.34 + rand() * 0.08;
+			x = -0.02 + Math.cos(angle) * outer * 0.92;
+			y = -0.4 + Math.sin(angle) * outer;
+			if (Math.hypot((x + 0.02) / 0.72, (y + 0.4) / 0.62) < 0.55) {
+				x = -0.42 + rand() * 0.2;
+				y = -0.2 + rand() * 0.5;
+			}
+		} else {
+			x = (rand() - 0.5) * 1.3;
+			y = (rand() - 0.5) * 1.7;
+		}
+		out[i * 3] = x + (rand() - 0.5) * 0.02;
+		out[i * 3 + 1] = y + (rand() - 0.5) * 0.02;
+		out[i * 3 + 2] = (rand() - 0.5) * 0.12;
 	}
-	return centerShape(sampled);
+	return centerShape(out);
+}
+
+function makeMonogram(count: number) {
+	try {
+		const size = 820;
+		const { ctx } = createCanvas(size, size);
+		fillMonogramMask(ctx, size);
+		const sampled = sampleMask(ctx, size, size, count, 7, 0.12, 2.15, 0.034);
+		const rand = mulberry32(19);
+		const dust = Math.floor(count * 0.08);
+		for (let i = 0; i < dust; i++) {
+			const angle = rand() * Math.PI * 2;
+			const radius = 0.72 + rand() * 0.55;
+			sampled[i * 3] += Math.cos(angle) * radius * 0.18;
+			sampled[i * 3 + 1] += Math.sin(angle) * radius * 0.16;
+			sampled[i * 3 + 2] += (rand() - 0.5) * 0.2;
+		}
+		return centerShape(sampled);
+	} catch {
+		return makeGeometricMonogram(count);
+	}
 }
 
 function makeCloud(count: number, seed: number, spread: number, flatten: number) {
@@ -232,7 +261,12 @@ function makeTiles(count: number) {
 		}
 	}
 
-	const sampled = sampleMask(ctx, width, height, count, 41, 0.02, 1, 0.0012);
+	let sampled: Float32Array;
+	try {
+		sampled = sampleMask(ctx, width, height, count, 41, 0.02, 1, 0.0012);
+	} catch {
+		sampled = makeCloud(count, 41, 1.35, 0.7);
+	}
 	const tiltX = 0.34;
 	const tiltY = -0.22;
 	for (let i = 0; i < count; i++) {
@@ -282,11 +316,12 @@ function makeCode(count: number) {
 	ctx.textBaseline = "top";
 	const lines = ["const agent = invoke({", "  tools, evals,", "  clinic, pii,", "});", "latency = 64;", "trace.run();"];
 	let fontSize = 132;
-	ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+	const fontStack = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace`;
+	ctx.font = fontStack;
 	let longest = Math.max(...lines.map((line) => ctx.measureText(line).width));
 	if (longest > width - 220) {
 		fontSize = Math.floor(fontSize * ((width - 220) / longest));
-		ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+		ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace`;
 		longest = Math.max(...lines.map((line) => ctx.measureText(line).width));
 	}
 	ctx.lineWidth = Math.max(12, fontSize * 0.12);
@@ -301,7 +336,11 @@ function makeCode(count: number) {
 		ctx.fillText(line, x, y);
 		ctx.strokeText(line, x, y);
 	});
-	return sampleMask(ctx, width, height, count, 71, 0.012, 1, 0.004);
+	try {
+		return sampleMask(ctx, width, height, count, 71, 0.012, 1, 0.004);
+	} catch {
+		return makeCloud(count, 71, 1.2, 0.55);
+	}
 }
 
 function makeAmbient(count: number) {
@@ -329,15 +368,28 @@ function fitToViewport(points: Float32Array, width: number, height: number, fill
 }
 
 export function buildShapes(count: number, width = 1440, height = 900): ShapeBank {
-	return [
-		makeMonogram(count),
-		makeCloud(count, 11, 1.05, 0.68),
-		fitToViewport(makeSphere(count), width, height, 1.02, 1.12),
-		fitToViewport(makeTiles(count), width, height, 1.16, 1.2),
-		fitToViewport(makeWave(count), width, height, 1.18, 1.05),
-		fitToViewport(makeCode(count), width, height, 1.14, 1.18),
-		makeAmbient(count),
-	];
+	const monogram = makeMonogram(count);
+	const cloud = makeCloud(count, 11, 1.05, 0.68);
+	const sphere = fitToViewport(makeSphere(count), width, height, 1.02, 1.12);
+	let tiles = cloud;
+	let wave = cloud;
+	let code = cloud;
+	try {
+		tiles = fitToViewport(makeTiles(count), width, height, 1.16, 1.2);
+	} catch {
+		tiles = cloud;
+	}
+	try {
+		wave = fitToViewport(makeWave(count), width, height, 1.18, 1.05);
+	} catch {
+		wave = cloud;
+	}
+	try {
+		code = fitToViewport(makeCode(count), width, height, 1.14, 1.18);
+	} catch {
+		code = cloud;
+	}
+	return [monogram, cloud, sphere, tiles, wave, code, makeAmbient(count)];
 }
 
 export function projectPoint(x: number, y: number, z: number, width: number, height: number, yaw: number, pitch: number) {

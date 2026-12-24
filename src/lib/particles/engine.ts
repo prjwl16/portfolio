@@ -3,32 +3,39 @@ import { clamp, lerp, mulberry32, smoothstep } from "./math";
 import { buildShapes, projectPoint, type ShapeBank } from "./shapes";
 
 const VERT = `#version 300 es
+precision highp float;
+in vec2 a_corner;
 in vec2 a_position;
 in float a_size;
 in float a_alpha;
 uniform vec2 u_resolution;
-uniform float u_dpr;
+out vec2 v_corner;
 out float v_alpha;
 void main() {
-	vec2 clip = (a_position / u_resolution) * 2.0 - 1.0;
+	float halfSize = max(0.9, a_size * 0.55);
+	vec2 pos = a_position + a_corner * halfSize;
+	vec2 clip = (pos / u_resolution) * 2.0 - 1.0;
 	clip.y *= -1.0;
 	gl_Position = vec4(clip, 0.0, 1.0);
-	gl_PointSize = max(1.0, a_size * u_dpr);
+	v_corner = a_corner;
 	v_alpha = a_alpha;
 }`;
 
 const FRAG = `#version 300 es
 precision highp float;
+in vec2 v_corner;
 in float v_alpha;
 uniform vec3 u_color;
 out vec4 outColor;
 void main() {
-	vec2 c = gl_PointCoord - vec2(0.5);
-	float d = length(c);
-	if (d > 0.5) discard;
-	float edge = smoothstep(0.5, 0.42, d);
-	outColor = vec4(u_color * (v_alpha * edge), v_alpha * edge);
+	float d = length(v_corner);
+	if (d > 1.0) discard;
+	float edge = smoothstep(1.0, 0.72, d);
+	float alpha = v_alpha * edge;
+	outColor = vec4(u_color * alpha, alpha);
 }`;
+
+const CORNERS = new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]);
 
 type Pointer = { x: number; y: number; active: boolean };
 
@@ -75,10 +82,17 @@ export class ParticleEngine {
 	private program: WebGLProgram | null = null;
 	private vao: WebGLVertexArrayObject | null = null;
 	private buffers: WebGLBuffer[] = [];
-	private uniforms: { resolution: WebGLUniformLocation | null; dpr: WebGLUniformLocation | null; color: WebGLUniformLocation | null } = {
+	private uniforms: { resolution: WebGLUniformLocation | null; color: WebGLUniformLocation | null } = {
 		resolution: null,
-		dpr: null,
 		color: null,
+	};
+	private onContextLost = (event: Event) => {
+		event.preventDefault();
+		this.gl = null;
+		this.program = null;
+		this.vao = null;
+		this.buffers = [];
+		this.use2dFallback();
 	};
 
 	constructor(canvas: HTMLCanvasElement) {
@@ -87,17 +101,12 @@ export class ParticleEngine {
 
 	start() {
 		this.disposed = false;
-		const boot = () => {
-			if (this.disposed) return;
-			this.resize();
-			this.initRenderer();
-			this.running = true;
-			this.loop(0);
-		};
+		this.resize();
+		this.initRenderer();
+		this.running = true;
+		this.loop(0);
 		if (document.fonts?.ready) {
-			document.fonts.ready.then(boot).catch(boot);
-		} else {
-			boot();
+			document.fonts.ready.then(() => this.resample()).catch(() => undefined);
 		}
 	}
 
@@ -105,13 +114,23 @@ export class ParticleEngine {
 		this.disposed = true;
 		this.running = false;
 		cancelAnimationFrame(this.raf);
+		this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
 		this.disposeGl();
+	}
+
+	resample() {
+		if (this.disposed || this.count === 0) return;
+		try {
+			this.shapes = buildShapes(this.count, this.width, this.height);
+		} catch {
+			/* keep the shapes already on screen */
+		}
 	}
 
 	resize() {
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
-		const width = window.innerWidth;
-		const height = window.innerHeight;
+		const width = Math.max(1, window.innerWidth);
+		const height = Math.max(1, window.innerHeight);
 		this.dpr = dpr;
 		this.width = width;
 		this.height = height;
@@ -124,7 +143,7 @@ export class ParticleEngine {
 
 		const nextCount = width < 768 ? 7200 : 10000;
 		if (nextCount !== this.count || this.shapes.length === 0) this.rebuild(nextCount);
-		else this.shapes = buildShapes(nextCount, width, height);
+		else this.resample();
 	}
 
 	setPointer(x: number, y: number, active: boolean) {
@@ -146,25 +165,56 @@ export class ParticleEngine {
 		for (let i = 0; i < count; i++) {
 			this.seed[i] = rand() * Math.PI * 2;
 			this.sizes[i] = 1.7 + rand() * 0.3;
-			const p = projectPoint(this.shapes[0][i * 3], this.shapes[0][i * 3 + 1], this.shapes[0][i * 3 + 2], this.width, this.height, 0, 0);
+			const shape = this.shapes[0];
+			const p = projectPoint(shape[i * 3], shape[i * 3 + 1], shape[i * 3 + 2], this.width, this.height, 0, 0);
 			this.x[i] = p.x;
 			this.y[i] = p.y;
+			this.alphas[i] = 1;
+			this.positions[i * 2] = p.x;
+			this.positions[i * 2 + 1] = p.y;
 		}
 		this.uploadStatic();
 	}
 
 	private initRenderer() {
-		const gl = this.canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true });
-		if (gl) {
+		this.canvas.addEventListener("webglcontextlost", this.onContextLost);
+		let gl: WebGL2RenderingContext | null = null;
+		try {
+			gl = this.canvas.getContext("webgl2", {
+				alpha: true,
+				antialias: false,
+				premultipliedAlpha: true,
+				preserveDrawingBuffer: false,
+			});
+		} catch {
+			gl = null;
+		}
+		if (gl && !gl.isContextLost()) {
 			try {
 				this.initGl(gl);
 				this.gl = gl;
+				this.uploadStatic();
 				return;
 			} catch {
 				this.disposeGl();
 			}
 		}
-		this.ctx2d = this.canvas.getContext("2d");
+		this.use2dFallback();
+	}
+
+	private use2dFallback() {
+		this.disposeGl();
+		let ctx = this.canvas.getContext("2d");
+		if (!ctx) {
+			const fresh = document.createElement("canvas");
+			fresh.className = this.canvas.className;
+			fresh.setAttribute("aria-hidden", "true");
+			this.canvas.replaceWith(fresh);
+			this.canvas = fresh;
+			this.resize();
+			ctx = fresh.getContext("2d");
+		}
+		this.ctx2d = ctx;
 		if (this.ctx2d) this.ctx2d.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 	}
 
@@ -186,35 +236,50 @@ export class ParticleEngine {
 		gl.bindVertexArray(this.vao);
 		this.uniforms = {
 			resolution: gl.getUniformLocation(program, "u_resolution"),
-			dpr: gl.getUniformLocation(program, "u_dpr"),
 			color: gl.getUniformLocation(program, "u_color"),
 		};
-		this.buffers = [gl.createBuffer()!, gl.createBuffer()!, gl.createBuffer()!];
-		this.bindAttrib(gl, this.buffers[0], "a_position", 2);
-		this.bindAttrib(gl, this.buffers[1], "a_size", 1);
-		this.bindAttrib(gl, this.buffers[2], "a_alpha", 1);
+		const corner = gl.createBuffer();
+		const position = gl.createBuffer();
+		const size = gl.createBuffer();
+		const alpha = gl.createBuffer();
+		if (!corner || !position || !size || !alpha) throw new Error("buffer alloc failed");
+		this.buffers = [corner, position, size, alpha];
+		gl.bindBuffer(gl.ARRAY_BUFFER, corner);
+		gl.bufferData(gl.ARRAY_BUFFER, CORNERS, gl.STATIC_DRAW);
+		this.bindAttrib(gl, corner, "a_corner", 2, 0);
+		this.bindAttrib(gl, position, "a_position", 2, 1);
+		this.bindAttrib(gl, size, "a_size", 1, 1);
+		this.bindAttrib(gl, alpha, "a_alpha", 1, 1);
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-		this.uploadStatic();
+		gl.bindVertexArray(null);
 	}
 
-	private bindAttrib(gl: WebGL2RenderingContext, buffer: WebGLBuffer, name: string, size: number) {
+	private bindAttrib(gl: WebGL2RenderingContext, buffer: WebGLBuffer, name: string, size: number, divisor: number) {
 		const loc = gl.getAttribLocation(this.program!, name);
+		if (loc < 0) throw new Error(`missing attribute ${name}`);
 		gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
 		gl.enableVertexAttribArray(loc);
 		gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+		gl.vertexAttribDivisor(loc, divisor);
 	}
 
 	private uploadStatic() {
-		if (!this.gl || !this.program) return;
 		const gl = this.gl;
+		if (!gl || !this.program || this.buffers.length < 4 || this.sizes.length === 0) return;
 		gl.bindVertexArray(this.vao);
-		gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[1]);
+		gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[2]);
 		gl.bufferData(gl.ARRAY_BUFFER, this.sizes, gl.STATIC_DRAW);
+		gl.bindVertexArray(null);
 	}
 
 	private disposeGl() {
-		if (!this.gl) return;
+		if (!this.gl) {
+			this.program = null;
+			this.vao = null;
+			this.buffers = [];
+			return;
+		}
 		const gl = this.gl;
 		this.buffers.forEach((buffer) => gl.deleteBuffer(buffer));
 		if (this.vao) gl.deleteVertexArray(this.vao);
@@ -263,6 +328,7 @@ export class ParticleEngine {
 		const { a, b, t, ambient } = this.chapterBlend();
 		const shapeA = this.shapes[a];
 		const shapeB = this.shapes[b];
+		if (!shapeA || !shapeB) return;
 		const yaw = reduced ? 0 : a === 2 || b === 2 ? this.time * 0.00012 : 0;
 		const pitch = a === 3 || b === 3 ? 0.08 : 0;
 		const wave = !reduced && (a === 4 || b === 4);
@@ -273,7 +339,7 @@ export class ParticleEngine {
 			const i3 = i * 3;
 			let tx = lerp(shapeA[i3], shapeB[i3], t);
 			let ty = lerp(shapeA[i3 + 1], shapeB[i3 + 1], t);
-			let tz = lerp(shapeA[i3 + 2], shapeB[i3 + 2], t);
+			const tz = lerp(shapeA[i3 + 2], shapeB[i3 + 2], t);
 			if (wave) {
 				ty += Math.sin(this.time * 0.0011 + tx * 3.4) * 0.035;
 			}
@@ -315,22 +381,26 @@ export class ParticleEngine {
 	}
 
 	private draw() {
-		if (this.gl && this.program) {
+		if (this.gl && this.program && this.buffers.length === 4) {
 			const gl = this.gl;
-			gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-			gl.clearColor(0, 0, 0, 0);
-			gl.clear(gl.COLOR_BUFFER_BIT);
-			gl.useProgram(this.program);
-			gl.bindVertexArray(this.vao);
-			gl.uniform2f(this.uniforms.resolution, this.width, this.height);
-			gl.uniform1f(this.uniforms.dpr, this.dpr);
-			gl.uniform3f(this.uniforms.color, this.color.r, this.color.g, this.color.b);
-			gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[0]);
-			gl.bufferData(gl.ARRAY_BUFFER, this.positions, gl.DYNAMIC_DRAW);
-			gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[2]);
-			gl.bufferData(gl.ARRAY_BUFFER, this.alphas, gl.DYNAMIC_DRAW);
-			gl.drawArrays(gl.POINTS, 0, this.count);
-			return;
+			if (gl.isContextLost()) {
+				this.use2dFallback();
+			} else {
+				gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+				gl.clearColor(0, 0, 0, 0);
+				gl.clear(gl.COLOR_BUFFER_BIT);
+				gl.useProgram(this.program);
+				gl.bindVertexArray(this.vao);
+				gl.uniform2f(this.uniforms.resolution, this.width, this.height);
+				gl.uniform3f(this.uniforms.color, this.color.r, this.color.g, this.color.b);
+				gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[1]);
+				gl.bufferData(gl.ARRAY_BUFFER, this.positions, gl.DYNAMIC_DRAW);
+				gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers[3]);
+				gl.bufferData(gl.ARRAY_BUFFER, this.alphas, gl.DYNAMIC_DRAW);
+				gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.count);
+				gl.bindVertexArray(null);
+				return;
+			}
 		}
 
 		if (!this.ctx2d) return;
@@ -340,9 +410,11 @@ export class ParticleEngine {
 		const g = Math.round(this.color.g * 255);
 		const b = Math.round(this.color.b * 255);
 		for (let i = 0; i < this.count; i++) {
+			const radius = Math.max(0.9, this.sizes[i] * 0.55);
 			ctx.fillStyle = `rgba(${r},${g},${b},${this.alphas[i]})`;
-			const s = this.sizes[i];
-			ctx.fillRect(this.x[i], this.y[i], s, s);
+			ctx.beginPath();
+			ctx.arc(this.x[i], this.y[i], radius, 0, Math.PI * 2);
+			ctx.fill();
 		}
 	}
 }
